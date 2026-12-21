@@ -5,11 +5,11 @@ import unittest
 import weakref
 from unittest.mock import Mock, patch
 
-import color_picker
-import dialogs
-import mouse_battery as app
-from gravastar import LightingUnavailable
-from language import LANGUAGES
+from mousebattery import color_picker
+from mousebattery import dialogs
+from mousebattery import tray as app
+from mousebattery.gravastar import LightingUnavailable
+from mousebattery.language import LANGUAGES
 
 
 class DialogLifecycleTest(unittest.TestCase):

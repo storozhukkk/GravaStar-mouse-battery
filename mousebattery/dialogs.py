@@ -9,8 +9,8 @@ from tkinter import ttk
 from PIL import ImageTk
 import sv_ttk
 
-from artwork import app_image
-from windows_theme import appearance, theme_title_bar
+from .artwork import app_image
+from .windows_theme import appearance, theme_title_bar
 
 
 def dialog_window(title, master=None):

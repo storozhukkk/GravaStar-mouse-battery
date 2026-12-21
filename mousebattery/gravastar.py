@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import secrets
 import time
 
-import winhid
+from . import winhid
 
 
 DEVICE_NAME = "GravaStar Mercury M1"

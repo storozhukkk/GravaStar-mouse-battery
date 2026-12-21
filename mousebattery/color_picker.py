@@ -4,8 +4,8 @@ import re
 import tkinter as tk
 from tkinter import ttk
 
-from dialogs import dialog_window, show_dialog
-from spectrum import Spectrum
+from .dialogs import dialog_window, show_dialog
+from .spectrum import Spectrum
 
 
 def choose_color(initial, strings, *, present=show_dialog, master=None):

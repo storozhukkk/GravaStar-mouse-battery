@@ -18,7 +18,7 @@ def startup_command():
         # PyInstaller extracts support files elsewhere. Register the portable exe.
         return f'"{executable}"'
     pythonw = executable.with_name("pythonw.exe")
-    script = Path(__file__).with_name("mouse_battery.py").resolve()
+    script = Path(__file__).resolve().parents[1] / "mouse_battery.py"
     return f'"{pythonw}" "{script}"'
 
 

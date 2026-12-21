@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from gravastar import Reading, Receiver, request
+from mousebattery.gravastar import Reading, Receiver, request
 
 
 class ReceiverTest(unittest.TestCase):
@@ -28,13 +28,13 @@ class ReceiverTest(unittest.TestCase):
                 queue.append(request(4, bytes([55, 0])))
             return len(data)
 
-        with patch("winhid.flush", side_effect=flush), patch("winhid.transfer", side_effect=transfer):
+        with patch("mousebattery.winhid.flush", side_effect=flush), patch("mousebattery.winhid.transfer", side_effect=transfer):
             self.assertEqual(receiver.poll(), ("live", Reading(55, False)))
 
     def test_flush_failure_does_not_send_request(self):
         receiver = Receiver()
         receiver.handle = 42
-        with patch("winhid.flush", return_value=False), patch("winhid.transfer") as transfer:
+        with patch("mousebattery.winhid.flush", return_value=False), patch("mousebattery.winhid.transfer") as transfer:
             with self.assertRaises(OSError):
                 receiver.exchange(3)
         transfer.assert_not_called()

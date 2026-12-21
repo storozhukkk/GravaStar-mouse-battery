@@ -3,9 +3,9 @@ import tkinter as tk
 import unittest
 from unittest.mock import Mock, patch
 
-import mouse_battery as app
-import winhid
-from gravastar import DpiStage, Reading, Receiver, request
+from mousebattery import tray as app
+from mousebattery import winhid
+from mousebattery.gravastar import DpiStage, Reading, Receiver, request
 
 
 class HidDevices:

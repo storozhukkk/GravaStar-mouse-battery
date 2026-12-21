@@ -1,31 +1,51 @@
-# MouseBattery
+# GravaStar-mouse-battery
 
-Индикатор заряда GravaStar Mercury M1 для Windows x64. Работает через проверенный USB-приёмник 2,4 ГГц (VID 3554, PID F548).
+See your GravaStar Mercury M1’s battery percentage in the Windows system tray. Hover over the number for the mouse name and charging status, or right-click to adjust sensitivity and lighting.
 
-[Скачать MouseBattery.exe для Windows x64](https://github.com/storozhukkk/mouse-battery/releases/latest/download/MouseBattery.exe)
+**[Download MouseBattery.exe for Windows x64](https://github.com/storozhukkk/GravaStar-mouse-battery/releases/latest/download/MouseBattery.exe)** · [Release notes](https://github.com/storozhukkk/GravaStar-mouse-battery/releases/latest)
 
-Сохраните файл в удобную папку и запустите двойным щелчком. Python и установка приложения не требуются. Подключите USB-приёмник и пошевелите мышью. Число на значке показывает процент, а подсказка при наведении — название мыши, заряд и состояние зарядки. Если значок скрыт, перетащите его из меню со стрелкой в видимую часть трея.
+![The Windows system tray showing 55 beside the hidden-icons arrow](docs/screenshots/tray.png)
 
-Приложение обновляет заряд каждые 30 секунд. Если мышь уснула или пропустила ответ, на значке остаётся последнее измерение, а подсказка показывает его время. До истечения минуты с последнего измерения виджет повторяет запрос каждые 2 секунды. Затем появляется прочерк, и проверка идёт каждые 7 секунд. Если USB-приёмник отключён, виджет убирает число, как только обнаружит отключение. Щелчок по значку обновляет показание сразу. Правый клик открывает меню с командой выхода.
+## Getting started
 
-Чтобы виджет появлялся в трее после входа в Windows, щёлкните значок правой кнопкой и выберите **Запускать вместе с Windows**. Галочка показывает, что текущая копия зарегистрирована для автозапуска. Повторный щелчок отключает автозапуск. Если переместите файл, запустите его из новой папки и включите пункт снова.
+1. Connect the Mercury M1 using its 2.4 GHz USB receiver. The tested receiver has USB ID `3554:F548`.
+2. Save `MouseBattery.exe` in the folder where you want to keep it and double-click it. The portable EXE includes its Python runtime.
+3. Move the mouse to wake it. If the icon is hidden, open the tray overflow with the arrow and drag the number onto the taskbar.
 
-Чтобы изменить подсветку самой мыши, выберите **Цвет подсветки мыши…** в меню значка. Окно показывает текущий цвет. Подберите оттенок ползунками RGB или введите HEX и нажмите **Применить**. Цвет можно менять в режимах одноцветного дыхания и постоянного цвета. Виджет сохраняет эффект, яркость и скорость и проверяет результат повторным чтением с мыши.
+To start the widget at sign-in, right-click the number and choose **Start with Windows**. If you move the EXE later, launch it from its new folder and enable that option again.
 
-Значок и его меню используют тему панели задач. Палитра подсветки и сообщения используют тему приложений Windows и обновляются при её смене. В палитре можно выбирать цвет мышью на цветовом поле и полосе оттенков.
+## Mouse settings
 
-Пункт **Чувствительность мыши (DPI)…** показывает активную ступень и её текущее значение. Введите нужное число в поле **DPI** или выберите его ползунком. Допустимы значения от 50 до 26 000 DPI с шагом 50. Нажмите **Enter** или **Применить**, чтобы записать значение этой ступени для обеих осей мыши. **Отмена** закрывает окно и отбрасывает правку.
+Right-click the tray icon to open either window. Each window starts with the mouse’s current setting. **Apply** saves your edit and checks the value reported by the mouse. **Cancel** discards it.
 
-По умолчанию виджет использует язык интерфейса Windows. В меню **Язык** можно явно выбрать русский, украинский, английский, немецкий или испанский. Выбор применяется сразу и сохраняется после перезапуска. Пункт **Как в Windows** возвращает системный язык. Для остальных языков Windows используется английский.
+| Mouse lighting color | Mouse sensitivity (DPI) |
+| --- | --- |
+| ![Lighting window with a color field, hue strip, RGB sliders and HEX input](docs/screenshots/lighting.png) | ![Sensitivity window showing stage 4 at 2400 DPI, with a numeric input and slider](docs/screenshots/dpi.png) |
+| Pick a color, adjust the RGB channels or enter a HEX value. Works with the **Fixed Color** and **Single Color Breath** effects. | Drag the slider or type a value from **50 to 26,000 DPI** in steps of 50. Only the active DPI stage changes. |
 
-## Сборка
+## Battery readings and appearance
 
-В PowerShell из этой папки, с 64-битным Python 3.11:
+- The widget checks the battery every 30 seconds. Click the icon to refresh immediately.
+- If the mouse sleeps or misses a reading, the tooltip shows the last percentage and its timestamp. The number stays on the icon for up to a minute after the last reading, then turns into a dash. Unplugging the receiver clears the reading once the widget detects it.
+- The icon and its menu follow the Windows taskbar theme. The settings windows follow the Windows app theme.
+- The interface follows the Windows display language. The **Language** menu also lets you choose English, Ukrainian, Russian, German or Spanish.
+
+## Development
+
+Use 64-bit Python 3.11 on Windows. From the repository root, run the following commands in PowerShell.
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-build.txt
-.\build.ps1 -Python .\.venv\Scripts\python.exe
+.\.venv\Scripts\python.exe -m unittest discover -s tests
+.\scripts\build.ps1 -Python .\.venv\Scripts\python.exe
 ```
 
-Файл для распространения — `dist\MouseBattery.exe`.
+The build produces `dist\MouseBattery.exe`. To run directly from source, use `.\.venv\Scripts\python.exe .\mouse_battery.py`.
+
+| Directory | Contents |
+| --- | --- |
+| [mousebattery/](mousebattery/) | Tray UI, settings windows and USB receiver support |
+| [tests/](tests/) | Device, settings and window lifecycle tests |
+| [scripts/](scripts/) | Windows build script |
+| [docs/](docs/) | Screenshots and [third-party notices](docs/THIRD-PARTY-NOTICES.txt) |

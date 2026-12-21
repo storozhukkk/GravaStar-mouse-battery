@@ -3,8 +3,8 @@
 import tkinter as tk
 from tkinter import ttk
 
-from dialogs import dialog_window, show_dialog
-from gravastar import DPI_STEP, MAX_DPI, valid_dpi
+from .dialogs import dialog_window, show_dialog
+from .gravastar import DPI_STEP, MAX_DPI, valid_dpi
 
 
 def choose_dpi(stage, strings, *, present=show_dialog, master=None):

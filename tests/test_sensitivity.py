@@ -3,11 +3,11 @@ from tkinter import ttk
 import unittest
 from unittest.mock import Mock, patch
 
-import mouse_battery as app
-import sensitivity
-from dialogs import dialog_window
-from gravastar import DpiStage, Receiver, SettingUnavailable
-from language import LANGUAGES
+from mousebattery import tray as app
+from mousebattery import sensitivity
+from mousebattery.dialogs import dialog_window
+from mousebattery.gravastar import DpiStage, Receiver, SettingUnavailable
+from mousebattery.language import LANGUAGES
 
 
 class DpiReportTest(unittest.TestCase):
@@ -19,8 +19,8 @@ class DpiReportTest(unittest.TestCase):
         self.writes = []
         self.accept = True
         self.online = patch.object(self.receiver, "connection_state", return_value="live").start()
-        patch("winhid.flush", return_value=True).start()
-        patch("winhid.transfer", side_effect=self.transfer).start()
+        patch("mousebattery.winhid.flush", return_value=True).start()
+        patch("mousebattery.winhid.transfer", side_effect=self.transfer).start()
         self.addCleanup(patch.stopall)
 
     def transfer(self, handle, *, data=None, length=0, timeout_ms):

@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from gravastar import LightingUnavailable, Receiver
+from mousebattery.gravastar import LightingUnavailable, Receiver
 
 
 class LightingTest(unittest.TestCase):
@@ -12,8 +12,8 @@ class LightingTest(unittest.TestCase):
         self.writes = []
         self.accept_writes = True
         self.state = patch.object(self.receiver, "connection_state", return_value="live").start()
-        patch("winhid.flush", return_value=True).start()
-        patch("winhid.transfer", side_effect=self.transfer).start()
+        patch("mousebattery.winhid.flush", return_value=True).start()
+        patch("mousebattery.winhid.transfer", side_effect=self.transfer).start()
         self.addCleanup(patch.stopall)
 
     def transfer(self, handle, *, data=None, length=0, timeout_ms):
