@@ -1,4 +1,4 @@
-"""Monochrome, transparent tray numerals for the Windows taskbar."""
+"""Transparent tray numerals and application artwork for Windows."""
 
 from functools import lru_cache
 import os

@@ -26,6 +26,7 @@ Right-click the tray icon to open either window. Each window starts with the mou
 ## Battery readings and appearance
 
 - The widget checks the battery every 30 seconds. Click the icon to refresh immediately.
+- The tray number turns yellow at **6–10%** and red at **0–5%**. Above 10% it uses the normal taskbar text color. Windows high-contrast mode uses the system text color at every level.
 - If the mouse sleeps or misses a reading, the tooltip shows the last percentage and its timestamp. The number stays on the icon for up to a minute after the last reading, then turns into a dash. Unplugging the receiver clears the reading once the widget detects it.
 - The icon and its menu follow the Windows taskbar theme. The settings windows follow the Windows app theme.
 - The interface follows the Windows display language. The **Language** menu also lets you choose English, Ukrainian, Russian, German or Spanish.
@@ -43,9 +44,17 @@ python -m venv .venv
 
 The build produces `dist\MouseBattery.exe`. To run directly from source, use `.\.venv\Scripts\python.exe .\mouse_battery.py`.
 
+The EXE includes [the third-party notices](docs/THIRD-PARTY-NOTICES.txt). Run `.\dist\MouseBattery.exe --help` from the repository root to see the command-line options. If standard output is unavailable, the widget shows the help in a window.
+
 | Directory | Contents |
 | --- | --- |
 | [mousebattery/](mousebattery/) | Tray UI, settings windows and USB receiver support |
 | [tests/](tests/) | Device, settings and window lifecycle tests |
 | [scripts/](scripts/) | Windows build script |
 | [docs/](docs/) | Screenshots and [third-party notices](docs/THIRD-PARTY-NOTICES.txt) |
+
+## Contributing
+
+Have an idea for improving the widget? Feel free to [open an issue](https://github.com/storozhukkk/GravaStar-mouse-battery/issues/new) or [send a pull request](https://github.com/storozhukkk/GravaStar-mouse-battery/compare).
+
+Created by Vadym Storozhukk and GPR Astra 6.2 <3

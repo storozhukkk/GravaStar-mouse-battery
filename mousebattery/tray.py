@@ -2,10 +2,13 @@
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import redirect_stderr, redirect_stdout
 import ctypes
 from ctypes import wintypes
 from datetime import datetime
+from io import StringIO
 import logging
+import sys
 import threading
 from threading import Lock
 import time
@@ -240,7 +243,7 @@ def run_tray():
                         next_poll = min(now + 2, recent_until)
                     else:
                         next_poll = now + 7
-                ink = taskbar_ink()
+                ink = taskbar_ink(number)
                 if (number, ink) != displayed:
                     icon.icon = tray_image(number, ink)
                     displayed = number, ink
@@ -269,10 +272,23 @@ def run_tray():
         settings_io.shutdown(wait=True)
 
 
-def main():
+def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--log-file", metavar="FILE", help="Write diagnostic status changes to this file")
-    args = parser.parse_args()
+    # The windowed EXE may inherit a pipe, or have no output stream at all.
+    dialog_text = StringIO()
+    try:
+        with redirect_stdout(sys.stdout if sys.stdout is not None else dialog_text), \
+             redirect_stderr(sys.stderr if sys.stderr is not None else dialog_text):
+            return parser.parse_args()
+    except SystemExit:
+        if text := dialog_text.getvalue().strip():
+            show_message("MouseBattery", text)
+        raise
+
+
+def main():
+    args = parse_args()
     if args.log_file:
         logging.basicConfig(filename=args.log_file, level=logging.DEBUG, encoding="utf-8",
                             format="%(asctime)s %(levelname)s %(message)s")
