@@ -57,4 +57,4 @@ The EXE includes [the third-party notices](docs/THIRD-PARTY-NOTICES.txt). Run `.
 
 Have an idea for improving the widget? Feel free to [open an issue](https://github.com/storozhukkk/GravaStar-mouse-battery/issues/new) or [send a pull request](https://github.com/storozhukkk/GravaStar-mouse-battery/compare).
 
-Created by Vadym Storozhukk and GPR Astra 6.2 <3
+Created by Vadym Storozhuk and GPT Astra 6.2 <3
