@@ -1,6 +1,6 @@
 # GravaStar-mouse-battery
 
-See your GravaStar Mercury M1’s battery level right in the Windows system tray, for example **55%**. Hover over the icon for the mouse name and charging status, or right-click to adjust sensitivity and lighting.
+See your GravaStar Mercury M1’s battery percentage above a small battery gauge in the Windows system tray. The gauge fills from left to right as the charge rises. Hover over the icon for the mouse name and charging status, or right-click to adjust sensitivity and lighting.
 
 **[Download MouseBattery.exe for Windows x64](https://github.com/storozhukkk/GravaStar-mouse-battery/releases/latest/download/MouseBattery.exe)** · [Release notes](https://github.com/storozhukkk/GravaStar-mouse-battery/releases/latest)
 
@@ -29,7 +29,7 @@ The other effects are **Rainbow**, **Neon**, **Rainbow Breath** and **Fixed Rain
 
 - The widget checks the battery every 30 seconds. It reads directly from the mouse when a USB data cable is connected and switches back to the receiver on the next check after you unplug the cable. Click the icon to refresh immediately.
 - The tray and tooltip estimate charge from the mouse’s voltage using the GravaStar Control Hub curve. After unplugging, the estimate adjusts by one percentage point every 10 seconds. If the mouse charged between readings, higher wireless readings spanning 30 seconds let the estimate rise again. Low-battery warnings update on the next reading. Reports without usable voltage use the percentage supplied by the mouse.
-- The tray number turns a soft sage green while the mouse reports charging, at any battery level. When the mouse is on battery, the number is yellow at **6–10%**, red at **0–5%**, and the normal taskbar text color above 10%. Windows high-contrast mode uses the system text color at every level.
+- The number and gauge turn a soft sage green while the mouse reports charging, at any battery level. When the mouse is on battery, they are yellow at **6–10%**, red at **0–5%**, and the normal taskbar text color above 10%. Windows high-contrast mode uses the system text color at every level.
 - If the mouse sleeps or misses a reading, the tooltip shows the last percentage and its timestamp. The number stays on the icon for up to a minute after the last reading, then turns into a dash. When Windows detects that the charging cable was unplugged, the cached number loses its green tint. Disconnecting both the cable and the receiver clears the reading on the next check.
 - The icon and its menu follow the Windows taskbar theme. The settings windows follow the Windows app theme.
 - The interface follows the Windows display language. The **Language** menu also lets you choose English, Ukrainian, Russian, German or Spanish.

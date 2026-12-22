@@ -11,31 +11,29 @@ def small_icon_mask(level):
 
 
 class TrayArtworkTest(unittest.TestCase):
-    def test_percentage_sign_is_visible_at_tray_size(self):
-        for level in (0, 5, 10, 55, 99, 100):
+    def test_every_reading_has_a_distinct_number_above_the_gauge(self):
+        numbers = set()
+        for level in range(101):
+            mask = small_icon_mask(level).point(lambda alpha: 255 if alpha >= 100 else 0)
+            number = mask.crop((0, 0, 16, 9))
+            self.assertIsNotNone(number.getbbox(), level)
+            self.assertIsNone(mask.crop((0, 9, 16, 10)).getbbox(), level)
+            numbers.add(number.tobytes())
+        self.assertEqual(len(numbers), 101)
+
+    def test_battery_fills_from_left_to_right_at_tray_size(self):
+        for level, expected_fill in ((0, (False, False, False)),
+                                     (50, (True, False, False)),
+                                     (100, (True, True, True))):
             with self.subTest(level=level):
                 mask = small_icon_mask(level)
-                ink = mask.point(lambda alpha: 255 if alpha >= 100 else 0)
-                _, _, right, bottom = ink.getbbox()
-                suffix = ink.crop((right - 5, bottom - 6, right, bottom))
-                # Both dots and the rising slash must survive at 16 px, with
-                # clear space between the dots and the middle of the slash.
-                for point in ((1, 0), (3, 0), (2, 2), (1, 3), (3, 4)):
-                    self.assertEqual(suffix.getpixel(point), 255, point)
-                for point in ((2, 0), (0, 2), (4, 2), (2, 4)):
-                    self.assertEqual(suffix.getpixel(point), 0, point)
+                # Sample the interior and the terminal of the battery at 16 px.
+                self.assertEqual(tuple(mask.getpixel((x, 12)) >= 100 for x in (4, 8, 10)),
+                                 expected_fill)
+                self.assertGreaterEqual(mask.getpixel((14, 12)), 100)
 
     def test_missing_reading_shows_only_a_dash(self):
         ink = small_icon_mask(None).point(lambda alpha: 255 if alpha >= 100 else 0)
         dash = ink.crop(ink.getbbox())
         self.assertGreater(dash.width, 2 * dash.height)
         self.assertEqual(dash.getextrema(), (255, 255))
-
-    def test_full_charge_keeps_digits_and_percent_on_one_baseline(self):
-        mask = small_icon_mask(100).point(lambda alpha: 255 if alpha >= 100 else 0)
-        digits = mask.crop((0, 0, 10, 16)).getbbox()
-        suffix = mask.crop((11, 0, 16, 16)).getbbox()
-        self.assertIsNotNone(digits)
-        self.assertIsNotNone(suffix)
-        self.assertLessEqual(abs(digits[3] - suffix[3]), 1)
-        self.assertLess(suffix[1], digits[3])
