@@ -30,3 +30,12 @@ class TrayArtworkTest(unittest.TestCase):
         dash = ink.crop(ink.getbbox())
         self.assertGreater(dash.width, 2 * dash.height)
         self.assertEqual(dash.getextrema(), (255, 255))
+
+    def test_full_charge_keeps_digits_and_percent_on_one_baseline(self):
+        mask = small_icon_mask(100).point(lambda alpha: 255 if alpha >= 100 else 0)
+        digits = mask.crop((0, 0, 10, 16)).getbbox()
+        suffix = mask.crop((11, 0, 16, 16)).getbbox()
+        self.assertIsNotNone(digits)
+        self.assertIsNotNone(suffix)
+        self.assertLessEqual(abs(digits[3] - suffix[3]), 1)
+        self.assertLess(suffix[1], digits[3])

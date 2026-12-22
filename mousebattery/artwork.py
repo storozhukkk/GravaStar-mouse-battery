@@ -29,16 +29,13 @@ def tray_image(percent, ink):
     if percent is None:
         alpha.paste(mask.resize((32, 5), Image.Resampling.LANCZOS), (16, 29))
     else:
-        if percent == 100:
-            # Stagger four characters instead of squeezing them into a 16 px row.
-            size, origin = (54, 36), (1, 2)
-            x, y = 43, 38
-        else:
-            # Align the suffix on a whole pixel in the 16 px tray icon.
-            x, y = (36 if percent < 10 else 44), 27
-            width = min(x - 4, round(mask.width * 40 / mask.height))
-            size, origin = (width, 40), (x - 4 - width, 12)
-        alpha.paste(mask.resize(size, Image.Resampling.LANCZOS), origin)
+        # Reserve a whole-pixel gap before the suffix at the smallest tray size.
+        x, y = (36 if percent < 10 else 44), 27
+        baseline = y + 25
+        height = 32 if percent == 100 else 40
+        width = min(x - 4, round(mask.width * height / mask.height))
+        digits = mask.resize((width, height), Image.Resampling.LANCZOS)
+        alpha.paste(digits, (x - 4 - width, baseline - height))
 
         # Two dots and a diagonal survive downsampling better than a tiny font glyph.
         draw = ImageDraw.Draw(alpha)
