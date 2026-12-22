@@ -36,6 +36,8 @@ The other effects are **Rainbow**, **Neon**, **Rainbow Breath** and **Fixed Rain
 
 ## Development
 
+GitHub Actions runs the test suite and builds the Windows EXE on pull requests and pushes to `main`. [View CI runs](https://github.com/storozhukkk/GravaStar-mouse-battery/actions/workflows/ci.yml).
+
 Use 64-bit Python 3.11 on Windows. From the repository root, run the following commands in PowerShell.
 
 ```powershell
