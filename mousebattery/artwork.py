@@ -1,4 +1,4 @@
-"""Transparent tray numerals and application artwork for Windows."""
+"""Battery tray icons and application artwork for Windows."""
 
 from functools import lru_cache
 import os
@@ -19,19 +19,27 @@ def tray_font():
 
 
 def tray_image(percent, ink):
-    label = str(percent) if percent is not None else "–"
-    font = tray_font()
-    left, top, right, bottom = font.getbbox(label)
-    mask = Image.new("L", (right - left, bottom - top))
-    ImageDraw.Draw(mask).text((-left, -top), label, font=font, fill=255)
-    mask = mask.crop(mask.getbbox())
-    if percent is None:
-        target = (32, 5)
-    else:
-        target = (min(62, round(mask.width * 43 / mask.height)), 43)
-    mask = mask.resize(target, Image.Resampling.LANCZOS)
     alpha = Image.new("L", (64, 64))
-    alpha.paste(mask, ((64 - mask.width) // 2, (64 - mask.height) // 2))
+    draw = ImageDraw.Draw(alpha)
+    if percent is None:
+        draw.rectangle((16, 29, 47, 33), fill=255)
+    else:
+        label = str(percent)
+        font = tray_font()
+        left, top, right, bottom = font.getbbox(label)
+        mask = Image.new("L", (right - left, bottom - top))
+        ImageDraw.Draw(mask).text((-left, -top), label, font=font, fill=255)
+        mask = mask.crop(mask.getbbox())
+        width = min(59, round(mask.width * 32 / mask.height))
+        digits = mask.resize((width, 32), Image.Resampling.LANCZOS)
+        alpha.paste(digits, ((64 - width) // 2, 3))
+
+        draw.rounded_rectangle((6, 41, 52, 59), radius=5, outline=255, width=4)
+        draw.rounded_rectangle((54, 46, 58, 54), radius=2, fill=255)
+        if percent > 0:
+            # Keep a sliver visible for a low but nonzero reading at tray size.
+            fill_width = max(3, round(33 * percent / 100))
+            draw.rectangle((13, 48, 13 + fill_width - 1, 52), fill=255)
     image = Image.new("RGBA", alpha.size, (*ink, 255))
     image.putalpha(alpha)
     return image
