@@ -1,3 +1,4 @@
+from dataclasses import replace
 import threading
 import tkinter as tk
 import unittest
@@ -5,7 +6,10 @@ from unittest.mock import Mock, patch
 
 from mousebattery import tray as app
 from mousebattery import winhid
-from mousebattery.gravastar import DpiStage, Reading, Receiver, request
+from mousebattery.gravastar import DpiStage, LightMode, Reading, Receiver, SettingUnavailable, request
+
+
+WIRED_PATH = r"\\?\HID#VID_3554&PID_F549&MI_03#mouse"
 
 
 class HidDevices:
@@ -13,6 +17,8 @@ class HidDevices:
 
     def __init__(self):
         self.devices = {"A": "live", "B": "live"}
+        self.batteries = {WIRED_PATH: (70, 1)}
+        self.addresses = {}
         self.handles = {}
         self.replies = {}
         self.writes = []
@@ -40,11 +46,11 @@ class HidDevices:
         if cmd == 1:
             payload = bytes([0, 0, 0, 0, 18, int(state != "unsupported")])
         elif cmd == 3:
-            payload = bytes([state in ("live", "battery_timeout")])
+            payload = bytes([state in ("live", "battery_timeout")]) + self.addresses.get(path, b"")
         elif cmd == 4:
             if state == "battery_timeout":
                 raise TimeoutError("No battery report")
-            payload = bytes([70, 0])
+            payload = bytes(self.batteries.get(path, (70, 0)))
         elif cmd == 8:
             payload = {2: bytes.fromhex("06 4f 03 52"), 24: bytes.fromhex("2f 2f 00 f7"),
                        160: bytes.fromhex("02 e6 71 ad 02 04 49 01 54")}[addr]
@@ -66,6 +72,119 @@ class ReceiverSessionTest(unittest.TestCase):
                 ("flush", lambda handle: True), ("transfer", self.hid.transfer)):
             self.enterContext(patch.object(winhid, name, side_effect=callback))
 
+    def test_two_mice_cable_to_radio_keeps_history_identity_and_tray_color(self):
+        # The other receiver enumerates first and stays awake throughout.
+        self.hid.devices = {"B": "live", "A": "offline", WIRED_PATH: "live"}
+        self.hid.addresses = {"B": b"m02", "A": b"m01", WIRED_PATH: b"m01"}
+        self.hid.batteries = {"B": (10, 0, 0x0d, 0x98), "A": (80, 0, 0x0f, 0xba),
+                              WIRED_PATH: (95, 1, 0x10, 0x22)}
+        stopped, refresh = threading.Event(), Mock(wraps=threading.Event())
+        clock = [0]
+        icon = Mock()
+        icon.run.side_effect = lambda setup: setup(icon)
+        levels = {0: (99, True), 30: (99, True), 32: (99, False), 34: (99, False),
+                  44: (98, False), 64: (96, False)}
+        seen = []
+
+        def wait(seconds):
+            now = clock[0]
+            if now in levels:
+                level, charging = levels[now]
+                with self.subTest(seconds=now):
+                    ink = (168, 199, 174) if charging else (248, 248, 248)
+                    self.assertEqual(icon.icon.tobytes(), app.tray_image(level, ink).tobytes())
+                    if now in (30, 32):
+                        self.assertIn("Mouse asleep", icon.title)
+                        self.assertIn("Last reading: 99%", icon.title)
+                    else:
+                        suffix = " · Charging" if charging else ""
+                        self.assertEqual(icon.title, f"GravaStar Mercury M1 · {level}%{suffix}")
+                seen.append(now)
+            if now >= 64:
+                stopped.set()
+            clock[0] += seconds
+            if clock[0] == 30:
+                self.hid.devices[WIRED_PATH] = "battery_timeout"
+            if clock[0] == 32:
+                del self.hid.devices[WIRED_PATH]
+            if clock[0] == 34:
+                self.hid.devices["A"] = "live"
+
+        refresh.wait.side_effect = wait
+        with (patch.object(app, "TrayIcon", return_value=icon),
+              patch.object(app, "threading") as threads,
+              patch.object(app.time, "monotonic", side_effect=lambda: clock[0]),
+              patch.object(app, "language_preference", return_value="en"),
+              patch("mousebattery.windows_theme.appearance", return_value="dark")):
+            threads.Event.side_effect = [stopped, refresh]
+            app.run_tray()
+        self.assertEqual(seen, list(levels))
+        self.assertEqual(self.hid.handles, {})
+
+    def test_settings_follow_the_displayed_mouse_and_recheck_before_apply(self):
+        self.hid.devices = {"B": "live", "A": "live", WIRED_PATH: "live"}
+        self.hid.addresses = {"B": b"bbb", "A": b"aaa", WIRED_PATH: b"aaa"}
+        monitor, editor = Receiver(), Receiver()
+        self.addCleanup(monitor.close)
+        monitor.poll()
+        for setting in ("color", "dpi"):
+            with self.subTest(setting=setting):
+                errors, opened = [], []
+                self.hid.addresses["A"] = b"aaa"
+                def swap(*args, **kwargs):
+                    opened.append(editor.path)
+                    self.hid.addresses["A"] = b"bbb"
+                    return 2450 if setting == "dpi" else replace(args[0], mode=LightMode.NEON)
+                with (patch.object(app, "Receiver", side_effect=[monitor, editor]),
+                      patch.object(app, "choose_dpi" if setting == "dpi" else "choose_lighting", swap),
+                      patch.object(app, "show_message", side_effect=lambda *a, **kw: errors.append(a))):
+                    run_editor(setting, finished=lambda: bool(errors or self.hid.writes))
+                self.assertEqual(opened, ["A"])
+                self.assertTrue(errors)
+                self.assertEqual(self.hid.writes, [])
+
+    def test_only_a_different_or_unidentifiable_receiver_is_available_for_settings(self):
+        self.hid.devices = {WIRED_PATH: "live", "B": "live"}
+        self.hid.addresses["B"] = b"bbb"
+        for wired_address in (b"aaa", bytes(3)):
+            with self.subTest(wired_address=wired_address):
+                self.hid.addresses[WIRED_PATH] = wired_address
+                monitor, editor = Receiver(), Receiver()
+                self.addCleanup(monitor.close)
+                self.addCleanup(editor.close)
+                editor.bind_settings(monitor)
+                with self.assertRaises(SettingUnavailable):
+                    editor.dpi_stage()
+                self.assertIsNone(editor.handle)
+        self.assertEqual(self.hid.writes, [])
+
+    def test_poll_switches_from_live_receiver_to_cable_and_back(self):
+        self.hid.devices = {"A": "live"}
+        monitor = Receiver()
+        self.addCleanup(monitor.close)
+        self.assertEqual(monitor.poll(), ("live", Reading(70, False)))
+
+        self.hid.devices[WIRED_PATH] = "live"
+        self.assertEqual(monitor.poll(), ("live", Reading(70, True)))
+        self.assertEqual(list(self.hid.handles.values()), [WIRED_PATH])
+
+        del self.hid.devices[WIRED_PATH]
+        self.assertEqual(monitor.poll(), ("live", Reading(70, False)))
+        self.assertEqual(list(self.hid.handles.values()), ["A"])
+
+    def test_wired_battery_without_receiver_and_fallback_on_failed_read(self):
+        self.hid.devices = {WIRED_PATH: "live"}
+        monitor = Receiver()
+        self.addCleanup(monitor.close)
+        self.assertEqual(monitor.poll(), ("live", Reading(70, True)))
+        self.assertEqual(Receiver().connection_state(), "missing")
+
+        self.hid.batteries[WIRED_PATH] = (100, 0)
+        self.assertEqual(monitor.poll(), ("live", Reading(100, False)))
+        self.hid.devices.update({WIRED_PATH: "battery_timeout", "A": "live"})
+        self.assertEqual(monitor.poll(), ("live", Reading(70, False)))
+        self.assertEqual(list(self.hid.handles.values()), ["A"])
+
     def test_skips_inactive_unsupported_and_unavailable_receivers(self):
         for state in ("offline", "unsupported", "busy", "battery_timeout"):
             with self.subTest(state=state):
@@ -74,6 +193,37 @@ class ReceiverSessionTest(unittest.TestCase):
                 self.assertEqual(receiver.poll(), ("live", Reading(70, False)))
                 self.assertEqual(list(self.hid.handles.values()), ["B"])
                 receiver.close()
+
+    def test_removed_mouse_can_be_replaced_despite_an_unrelated_receiver(self):
+        for unrelated in ("unsupported", "busy"):
+            with self.subTest(unrelated=unrelated):
+                self.hid.devices = {"A": "live"}
+                self.hid.addresses = {"A": b"aaa", "B": b"bbb"}
+                self.hid.batteries["B"] = (24, 0)
+                monitor, editor = Receiver(), Receiver()
+                self.addCleanup(monitor.close)
+                self.addCleanup(editor.close)
+                self.assertEqual(monitor.poll(), ("live", Reading(70, False)))
+                editor.bind_settings(monitor)
+                self.hid.devices = {"C": unrelated, "B": "live"}
+                self.assertEqual(monitor.poll(), ("live", Reading(24, False)))
+                self.assertEqual((monitor.path, monitor.mouse_address), ("B", b"bbb"))
+                with self.assertRaises(SettingUnavailable):
+                    editor.lighting()
+                self.assertEqual(self.hid.writes, [])
+
+    def test_report_failure_from_selected_mouse_keeps_its_identity(self):
+        monitor = Receiver()
+        self.addCleanup(monitor.close)
+        self.hid.devices = {"A": "live"}
+        self.hid.addresses = {"A": b"aaa", "B": b"bbb", WIRED_PATH: b"aaa"}
+        monitor.poll()
+        self.hid.devices = {"B": "live", WIRED_PATH: "battery_timeout"}
+        self.assertEqual(monitor.poll(), ("unavailable", None))
+        self.assertEqual(monitor.mouse_address, b"aaa")
+        self.hid.devices[WIRED_PATH] = "live"
+        self.assertEqual(monitor.poll(), ("live", Reading(70, True)))
+        self.assertEqual(monitor.path, WIRED_PATH)
 
     def test_empty_and_unavailable_receivers_release_all_handles(self):
         for devices, expected in (({}, "missing"), ({"A": "unsupported"}, "unsupported"),
@@ -107,8 +257,8 @@ class ReceiverSessionTest(unittest.TestCase):
                 def swap(current, *args, **kwargs):
                     shown.append(current)
                     self.hid.devices = {"B": "live"}
-                    return 2450 if setting == "dpi" else bytes.fromhex("81acad")
-                with patch.object(app, "choose_dpi" if setting == "dpi" else "choose_color", swap), \
+                    return 2450 if setting == "dpi" else replace(current, mode=LightMode.FIXED)
+                with patch.object(app, "choose_dpi" if setting == "dpi" else "choose_lighting", swap), \
                      patch.object(app, "show_message", side_effect=lambda title, msg, **kw: errors.append(msg)):
                     run_editor(setting, finished=lambda: bool(errors or self.hid.writes))
                 self.assertEqual(len(shown), 1)

@@ -25,12 +25,14 @@ def appearance(*, taskbar=False):
     return "light" if light else "dark"
 
 
-def taskbar_ink(percent=None):
+def taskbar_ink(percent=None, *, charging=False):
     theme = appearance(taskbar=True)
     if theme == "contrast":
         color = ctypes.windll.user32.GetSysColor(8)  # COLOR_WINDOWTEXT
         return color & 255, (color >> 8) & 255, (color >> 16) & 255
     if percent is not None:
+        if charging:
+            return (80, 110, 87) if theme == "light" else (168, 199, 174)
         if percent <= 5:
             return (196, 43, 28) if theme == "light" else (255, 117, 117)
         if percent <= 10:

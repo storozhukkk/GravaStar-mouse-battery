@@ -1,3 +1,5 @@
+import ctypes
+from ctypes import wintypes
 import gc
 import tkinter as tk
 from tkinter import ttk
@@ -8,7 +10,7 @@ from unittest.mock import Mock, patch
 from mousebattery import color_picker
 from mousebattery import dialogs
 from mousebattery import tray as app
-from mousebattery.gravastar import LightingUnavailable
+from mousebattery.gravastar import Lighting, LightMode, LightingUnavailable
 from mousebattery.language import LANGUAGES
 
 
@@ -18,20 +20,20 @@ class DialogLifecycleTest(unittest.TestCase):
         root.withdraw()
         self.addCleanup(root.destroy)
         strings = LANGUAGES["en"]
-        original = bytes.fromhex("81acad")
+        original = Lighting(LightMode.BREATH, bytes.fromhex("81acad"), 7)
         for draft, action, expected in (("#123456", strings.cancel, None),
                                         ("#12", strings.cancel, None),
-                                        ("#123456", strings.apply, bytes.fromhex("123456"))):
+                                        ("#123456", strings.apply, Lighting(LightMode.BREATH, bytes.fromhex("123456"), 7))):
             with self.subTest(draft=draft, action=action):
                 closed_by_click = []
 
                 def present(window, on_theme):
                     def click():
-                        frame, = window.winfo_children()
+                        panel, = window.winfo_children()
+                        frame, buttons = [w for w in panel.winfo_children() if isinstance(w, ttk.Frame)]
                         entry = next(w for w in frame.winfo_children() if isinstance(w, ttk.Entry))
                         entry.delete(0, "end")
                         entry.insert(0, draft)
-                        buttons = next(w for w in frame.winfo_children() if isinstance(w, ttk.Frame))
                         button = next(w for w in buttons.winfo_children() if w["text"] == action)
                         button.event_generate("<ButtonPress-1>", x=5, y=5)
                         button.event_generate("<ButtonRelease-1>", x=5, y=5)
@@ -44,9 +46,133 @@ class DialogLifecycleTest(unittest.TestCase):
                     finally:
                         root.after_cancel(timeout)
 
-                result = color_picker.choose_color(original, strings, present=present, master=root)
+                result = color_picker.choose_lighting(original, strings, present=present, master=root)
                 self.assertEqual(closed_by_click, [True])
                 self.assertEqual(result, expected)
+
+    def test_effect_selector_hides_rgb_and_discards_unused_hex_draft(self):
+        root = tk.Tk()
+        root.withdraw()
+        self.addCleanup(root.destroy)
+        strings = LANGUAGES["ru"]
+        original = Lighting(LightMode.NEON, bytes.fromhex("9bb8d7"), 4)
+
+        for save in (True, False):
+            def present(window, on_theme):
+                window.deiconify()
+                window.update()
+                panel, = window.winfo_children()
+                modes = next(w for w in panel.winfo_children() if isinstance(w, ttk.Combobox))
+                frame, buttons = [w for w in panel.winfo_children() if isinstance(w, ttk.Frame)]
+                apply, cancel = buttons.winfo_children()
+                self.assertEqual(modes.get(), "Неон")
+                self.assertFalse(frame.winfo_ismapped())
+
+                def choose(mode):
+                    modes.current(mode)
+                    modes.event_generate("<<ComboboxSelected>>")
+                    window.update()
+
+                choose(LightMode.FIXED)
+                self.assertTrue(frame.winfo_ismapped())
+                entry = next(w for w in frame.winfo_children() if isinstance(w, ttk.Entry))
+                self.assertEqual(entry.get(), "#9BB8D7")
+                entry.delete(0, "end")
+                self.assertTrue(apply.instate(["disabled"]))
+                choose(LightMode.RAINBOW)
+                self.assertFalse(frame.winfo_ismapped())
+                self.assertTrue(apply.instate(["!disabled"]))
+                (apply if save else cancel).invoke()
+
+            with self.subTest(save=save):
+                result = color_picker.choose_lighting(original, strings, present=present, master=root)
+                self.assertEqual(result, Lighting(LightMode.RAINBOW, original.rgb, 4) if save else None)
+
+    def test_brightness_slider_applies_cancels_and_disables_when_off(self):
+        root = tk.Tk()
+        root.withdraw()
+        self.addCleanup(root.destroy)
+        original = Lighting(LightMode.RAINBOW, bytes.fromhex("9bb8d7"), 4)
+        for action, expected in (("save", Lighting(original.mode, original.rgb, 8)),
+                                 ("off", Lighting(LightMode.OFF, original.rgb, 4)),
+                                 ("cancel", None)):
+            def present(window, on_theme):
+                window.deiconify()
+                window.update()
+                panel, = window.winfo_children()
+                slider = next(w for w in panel.winfo_children() if isinstance(w, ttk.Scale))
+                modes = next(w for w in panel.winfo_children() if isinstance(w, ttk.Combobox))
+                apply, cancel = panel.winfo_children()[-1].winfo_children()
+                self.assertEqual(slider.get(), 4)
+                self.assertTrue(slider.instate(["!disabled"]))
+                slider.set(7.8)
+                self.assertEqual(slider.get(), 8)
+                if action == "off":
+                    modes.current(LightMode.OFF)
+                    modes.event_generate("<<ComboboxSelected>>")
+                    self.assertTrue(slider.instate(["disabled"]))
+                (cancel if action == "cancel" else apply).invoke()
+
+            with self.subTest(action=action):
+                self.assertEqual(color_picker.choose_lighting(original, LANGUAGES["en"], present=present, master=root),
+                                 expected)
+
+    def test_off_shows_retained_brightness_and_keeps_the_draft_for_enabled_effects(self):
+        root = tk.Tk()
+        root.withdraw()
+        self.addCleanup(root.destroy)
+        original = Lighting(LightMode.FIXED, bytes.fromhex("9bb8d7"), 5)
+
+        def present(window, on_theme):
+            window.deiconify()
+            window.update()
+            panel, = window.winfo_children()
+            controls = panel.winfo_children()
+            slider = next(w for w in controls if isinstance(w, ttk.Scale))
+            modes = next(w for w in controls if isinstance(w, ttk.Combobox))
+            readout = next(w for w in controls if isinstance(w, ttk.Label) and w.cget("text") == "5 / 10")
+            slider.set(8)
+            for mode, expected in ((LightMode.OFF, 5), (LightMode.NEON, 8), (LightMode.OFF, 5)):
+                modes.current(mode)
+                modes.event_generate("<<ComboboxSelected>>")
+                self.assertEqual((slider.get(), readout.cget("text")), (expected, f"{expected} / 10"))
+                self.assertEqual(slider.instate(["disabled"]), mode == LightMode.OFF)
+            apply, _ = controls[-1].winfo_children()
+            apply.invoke()
+
+        chosen = color_picker.choose_lighting(original, LANGUAGES["en"], present=present, master=root)
+        self.assertEqual(chosen, Lighting(LightMode.OFF, original.rgb, 5))
+
+    def test_expanding_palette_keeps_both_buttons_in_the_monitor_work_area(self):
+        work = wintypes.RECT()
+        self.assertTrue(ctypes.windll.user32.SystemParametersInfoW(0x30, 0, ctypes.byref(work), 0))
+        root = tk.Tk()
+        root.withdraw()
+        self.addCleanup(root.destroy)
+
+        def present(window, on_theme):
+            panel, = window.winfo_children()
+            modes = next(w for w in panel.winfo_children() if isinstance(w, ttk.Combobox))
+            buttons = panel.winfo_children()[-1].winfo_children()
+            window.deiconify()
+            window.update()
+            # Place the compact editor just above the primary monitor's taskbar.
+            window.geometry(f"+{work.left + 40}+{work.bottom - window.winfo_height() - 60}")
+            window.update()
+            for button in buttons:
+                self.assertLessEqual(button.winfo_rooty() + button.winfo_height(), work.bottom)
+            compact_x = window.winfo_rootx()
+            modes.current(LightMode.FIXED)
+            modes.event_generate("<<ComboboxSelected>>")
+            window.update()
+            self.assertEqual(window.winfo_rootx(), compact_x)
+            for button in buttons:
+                self.assertGreaterEqual(button.winfo_rooty(), work.top)
+                self.assertLessEqual(button.winfo_rooty() + button.winfo_height(), work.bottom)
+            buttons[-1].invoke()
+
+        original = Lighting(LightMode.NEON, bytes.fromhex("9bb8d7"), 4)
+        self.assertIsNone(color_picker.choose_lighting(original, LANGUAGES["en"], present=present, master=root))
 
     def test_closed_pickers_are_released(self):
         roots = []
@@ -59,7 +185,8 @@ class DialogLifecycleTest(unittest.TestCase):
 
         with patch.object(color_picker, "dialog_window", new=open_and_cancel):
             for _ in range(3):
-                self.assertIsNone(color_picker.choose_color(bytes.fromhex("81acad"), LANGUAGES["en"]))
+                original = Lighting(LightMode.FIXED, bytes.fromhex("81acad"), 3)
+                self.assertIsNone(color_picker.choose_lighting(original, LANGUAGES["en"]))
         gc.collect()
         self.assertTrue(all(root() is None for root in roots))
 
@@ -75,9 +202,9 @@ class DialogLifecycleTest(unittest.TestCase):
         calls = []
         make_window = dialogs.dialog_window
         receiver = Mock()
-        receiver.light_color.return_value = bytes.fromhex("81acad")
+        receiver.lighting.return_value = Lighting(LightMode.BREATH, bytes.fromhex("81acad"), 5)
         if offline:
-            receiver.light_color.side_effect = LightingUnavailable("offline")
+            receiver.lighting.side_effect = LightingUnavailable("offline")
         icon = Mock()
 
         def open_and_exit(title, master):
@@ -113,4 +240,4 @@ class DialogLifecycleTest(unittest.TestCase):
             root.after_cancel(timeout)
             root.destroy()
         self.assertEqual(calls, [False], "Tray stopped while a dialog still owned widgets")
-        receiver.set_light_color.assert_not_called()
+        receiver.set_lighting.assert_not_called()

@@ -1,4 +1,4 @@
-"""Windows HID enumeration and bounded I/O for the GravaStar receiver."""
+"""Windows HID enumeration and bounded I/O for the GravaStar mouse and receiver."""
 
 import ctypes as C
 from ctypes import wintypes as W
@@ -59,7 +59,7 @@ wait = bind(kernel, "WaitForSingleObject", W.DWORD, W.HANDLE, W.DWORD)
 get_result = bind(kernel, "GetOverlappedResult", W.BOOL, W.HANDLE, P(OVERLAPPED), P(W.DWORD), W.BOOL)
 cancel = bind(kernel, "CancelIoEx", W.BOOL, W.HANDLE, P(OVERLAPPED))
 INVALID = C.c_void_p(-1).value
-TARGETS = {(0x3554, 0xF548): "mouse"}
+TARGETS = {(0x3554, 0xF548): "mouse", (0x3554, 0xF549): "wired"}
 
 
 def device_info(path):
@@ -93,6 +93,14 @@ def device_info(path):
         close(handle)
 
 
+def path_kind(path):
+    path = path.lower()
+    for (vid, pid), kind in TARGETS.items():
+        if f"vid_{vid:04x}&pid_{pid:04x}" in path:
+            return kind
+    return None
+
+
 def target_paths():
     guid = GUID()
     get_guid(C.byref(guid))
@@ -119,9 +127,8 @@ def target_paths():
             if not get_detail(devices, C.byref(item), detail, needed, None, None):
                 raise C.WinError(C.get_last_error())
             path = C.wstring_at(C.addressof(detail) + 4)
-            if not any(f"vid_{v:04x}&pid_{p:04x}" in path.lower() for v, p in TARGETS):
-                continue
-            found.append(path)
+            if path_kind(path) is not None:
+                found.append(path)
         return found
     finally:
         destroy_set(devices)

@@ -61,6 +61,34 @@ def activate_dialog(window):
     (window.focus_lastfor() or window).focus_set()
 
 
+class _MonitorInfo(ctypes.Structure):
+    _fields_ = [("size", wintypes.DWORD), ("monitor", wintypes.RECT),
+                ("work", wintypes.RECT), ("flags", wintypes.DWORD)]
+
+
+def fit_expanded_dialog(window):
+    """Keep the expanded window inside its current monitor's work area."""
+    user32 = ctypes.windll.user32
+    hwnd = wintypes.HWND(int(window.wm_frame(), 16))
+    user32.MonitorFromWindow.restype = wintypes.HANDLE
+    monitor = user32.MonitorFromWindow(hwnd, 2)  # MONITOR_DEFAULTTONEAREST
+    info = _MonitorInfo(size=ctypes.sizeof(_MonitorInfo))
+    if not user32.GetMonitorInfoW(wintypes.HANDLE(monitor), ctypes.byref(info)):
+        return
+
+    window.update_idletasks()  # Let Tk resize before measuring the decorated window.
+    rect = wintypes.RECT()
+    if not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+        return
+    work = info.work
+    x = max(work.left, min(rect.left, work.right - (rect.right - rect.left)))
+    y = max(work.top, min(rect.top, work.bottom - (rect.bottom - rect.top)))
+    if (x, y) != (rect.left, rect.top):
+        # SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE. Win32 accepts negative
+        # desktop coordinates for monitors to the left or above the primary one.
+        user32.SetWindowPos(hwnd, None, x, y, 0, 0, 0x15)
+
+
 def show_dialog(window, on_theme=None):
     style = ttk.Style(window)
     current = timer = None

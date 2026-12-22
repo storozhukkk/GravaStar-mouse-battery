@@ -19,7 +19,8 @@ import pystray
 
 from . import startup
 from .artwork import tray_image
-from .color_picker import choose_color
+from .battery import BatteryGauge, Reading
+from .color_picker import choose_lighting
 from .dialogs import DialogHost, show_message
 from .gravastar import DEVICE_NAME, Receiver, SettingUnavailable
 from .language import LANGUAGES, LANGUAGE_NAMES, display_language, language_preference, save_language
@@ -120,8 +121,8 @@ def run_tray():
             return
         open_setting = setting
         is_dpi = setting == "dpi"
-        title = strings.sensitivity if is_dpi else strings.light_color
-        choose = choose_dpi if is_dpi else choose_color
+        title = strings.sensitivity if is_dpi else strings.lighting
+        choose = choose_dpi if is_dpi else choose_lighting
         def finish(error=None):
             nonlocal open_setting
             # Ordered before the next edit on the same single worker.
@@ -157,8 +158,8 @@ def run_tray():
             icon.ui_root.after(0, deliver)
 
         def read():
-            settings_receiver.preferred_path = monitor_receiver.path
-            return settings_receiver.dpi_stage() if is_dpi else settings_receiver.light_color()
+            settings_receiver.bind_settings(monitor_receiver)
+            return settings_receiver.dpi_stage() if is_dpi else settings_receiver.lighting()
 
         def show_editor(current):
             chosen = choose(current, strings, present=dialogs.show, master=icon.ui_root)
@@ -170,7 +171,7 @@ def run_tray():
                 if is_dpi:
                     settings_receiver.set_dpi(current, chosen)
                 else:
-                    settings_receiver.set_light_color(chosen)
+                    settings_receiver.set_lighting(current, chosen)
 
             run_usb(write, lambda _: finish())
 
@@ -204,10 +205,11 @@ def run_tray():
     def monitor(icon):
         nonlocal status
         receiver = monitor_receiver
+        gauge = BatteryGauge()
         last_reading = last_time = None
         recent_until = 0
         displayed = None
-        number = None
+        state = "searching"
         next_poll = 0
         icon.visible = True
         try:
@@ -227,23 +229,32 @@ def run_tray():
                         break
                     now = time.monotonic()
                     if reading is not None:
-                        last_reading, last_time = reading, datetime.now()
+                        if now >= recent_until:
+                            gauge.pause()
+                        gauge.observe(reading, receiver.mouse_address or receiver.path, now)
+                        last_time = datetime.now()
                         recent_until = now + RECENT_READING_SECONDS
-                    elif state in ("missing", "unsupported"):
-                        last_reading = last_time = None
-                        recent_until = 0
-                    recent = last_reading is not None and now < recent_until
-                    number = last_reading.percent if recent else None
-                    with title_lock:
-                        status = state, last_reading, last_time
-                        update_title(icon)
+                    else:
+                        gauge.pause()
+                        if state in ("missing", "unsupported"):
+                            last_reading = last_time = None
+                            recent_until = 0
+                        elif receiver.cable_removed and last_reading is not None:
+                            last_reading = Reading(last_reading.percent, False)
                     if reading is not None:
                         next_poll = now + POLL_INTERVAL
-                    elif recent:
+                    elif now < recent_until:
                         next_poll = min(now + 2, recent_until)
                     else:
                         next_poll = now + 7
-                ink = taskbar_ink(number)
+                now = time.monotonic()
+                if state == "live":
+                    last_reading = Reading(gauge.percent_at(now), gauge.charging)
+                number = last_reading.percent if last_reading is not None and now < recent_until else None
+                with title_lock:
+                    status = state, last_reading, last_time
+                    update_title(icon)
+                ink = taskbar_ink(number, charging=last_reading is not None and last_reading.charging)
                 if (number, ink) != displayed:
                     icon.icon = tray_image(number, ink)
                     displayed = number, ink
@@ -254,7 +265,7 @@ def run_tray():
     def tray_menu():
         return pystray.Menu(
             pystray.MenuItem(strings.refresh, update_now, default=True),
-            pystray.MenuItem(strings.light_color + "…", lambda: icon.on_ui(edit_setting, "color"),
+            pystray.MenuItem(strings.lighting + "…", lambda: icon.on_ui(edit_setting, "color"),
                              enabled=lambda item: open_setting != "dpi"),
             pystray.MenuItem(strings.sensitivity + "…", lambda: icon.on_ui(edit_setting, "dpi"),
                              enabled=lambda item: open_setting != "color"),

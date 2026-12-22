@@ -8,7 +8,7 @@ See your GravaStar Mercury M1’s battery percentage in the Windows system tray.
 
 ## Getting started
 
-1. Connect the Mercury M1 using its 2.4 GHz USB receiver. The tested receiver has USB ID `3554:F548`.
+1. Connect the Mercury M1 using its 2.4 GHz receiver (`3554:F548`) or a USB data cable (`3554:F549`).
 2. Save `MouseBattery.exe` in the folder where you want to keep it and double-click it. The portable EXE includes its Python runtime.
 3. Move the mouse to wake it. If the icon is hidden, open the tray overflow with the arrow and drag the number onto the taskbar.
 
@@ -16,18 +16,21 @@ To start the widget at sign-in, right-click the number and choose **Start with W
 
 ## Mouse settings
 
-Right-click the tray icon to open either window. Each window starts with the mouse’s current setting. **Apply** saves your edit and checks the value reported by the mouse. **Cancel** discards it.
+With the mouse connected through its receiver, right-click the tray icon to open either window. The editor uses the receiver for the mouse shown in the tray. Each window starts with the mouse’s current setting. **Apply** saves your edit and checks the value reported by the mouse. **Cancel** discards it.
 
-| Mouse lighting color | Mouse sensitivity (DPI) |
+| Mouse lighting | Mouse sensitivity (DPI) |
 | --- | --- |
-| ![Lighting window with a color field, hue strip, RGB sliders and HEX input](docs/screenshots/lighting.png) | ![Sensitivity window showing stage 4 at 2400 DPI, with a numeric input and slider](docs/screenshots/dpi.png) |
-| Pick a color, adjust the RGB channels or enter a HEX value. Works with the **Fixed Color** and **Single Color Breath** effects. | Drag the slider or type a value from **50 to 26,000 DPI** in steps of 50. Only the active DPI stage changes. |
+| ![Mouse lighting with Single Color Breath selected, a brightness slider and RGB and HEX controls](docs/screenshots/lighting.png) | ![Sensitivity window showing stage 4 at 2400 DPI, with a numeric input and slider](docs/screenshots/dpi.png) |
+| Choose an effect and set **Brightness** from **1 to 10**, or turn the lights off. **Single Color Breath** and **Fixed Color** also let you pick a color or enter a HEX value. | Drag the slider or type a value from **50 to 26,000 DPI** in steps of 50. Only the active DPI stage changes. |
+
+The other effects are **Rainbow**, **Neon**, **Rainbow Breath** and **Fixed Rainbow**. Switching effects preserves the configured speed and brightness. Turning the lights off also preserves the stored effect and color.
 
 ## Battery readings and appearance
 
-- The widget checks the battery every 30 seconds. Click the icon to refresh immediately.
-- The tray number turns yellow at **6–10%** and red at **0–5%**. Above 10% it uses the normal taskbar text color. Windows high-contrast mode uses the system text color at every level.
-- If the mouse sleeps or misses a reading, the tooltip shows the last percentage and its timestamp. The number stays on the icon for up to a minute after the last reading, then turns into a dash. Unplugging the receiver clears the reading once the widget detects it.
+- The widget checks the battery every 30 seconds. It reads directly from the mouse when a USB data cable is connected and switches back to the receiver on the next check after you unplug the cable. Click the icon to refresh immediately.
+- The tray and tooltip estimate charge from the mouse’s voltage using the GravaStar Control Hub curve. After unplugging, the estimate adjusts by one percentage point every 10 seconds. If the mouse charged between readings, higher wireless readings spanning 30 seconds let the estimate rise again. Low-battery warnings update on the next reading. Reports without usable voltage use the percentage supplied by the mouse.
+- The tray number turns a soft sage green while the mouse reports charging, at any battery level. When the mouse is on battery, the number is yellow at **6–10%**, red at **0–5%**, and the normal taskbar text color above 10%. Windows high-contrast mode uses the system text color at every level.
+- If the mouse sleeps or misses a reading, the tooltip shows the last percentage and its timestamp. The number stays on the icon for up to a minute after the last reading, then turns into a dash. When Windows detects that the charging cable was unplugged, the cached number loses its green tint. Disconnecting both the cable and the receiver clears the reading on the next check.
 - The icon and its menu follow the Windows taskbar theme. The settings windows follow the Windows app theme.
 - The interface follows the Windows display language. The **Language** menu also lets you choose English, Ukrainian, Russian, German or Spanish.
 
