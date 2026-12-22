@@ -25,13 +25,26 @@ def tray_image(percent, ink):
     mask = Image.new("L", (right - left, bottom - top))
     ImageDraw.Draw(mask).text((-left, -top), label, font=font, fill=255)
     mask = mask.crop(mask.getbbox())
-    if percent is None:
-        target = (32, 5)
-    else:
-        target = (min(62, round(mask.width * 43 / mask.height)), 43)
-    mask = mask.resize(target, Image.Resampling.LANCZOS)
     alpha = Image.new("L", (64, 64))
-    alpha.paste(mask, ((64 - mask.width) // 2, (64 - mask.height) // 2))
+    if percent is None:
+        alpha.paste(mask.resize((32, 5), Image.Resampling.LANCZOS), (16, 29))
+    else:
+        if percent == 100:
+            # Stagger four characters instead of squeezing them into a 16 px row.
+            size, origin = (54, 36), (1, 2)
+            x, y = 43, 38
+        else:
+            # Align the suffix on a whole pixel in the 16 px tray icon.
+            x, y = (36 if percent < 10 else 44), 27
+            width = min(x - 4, round(mask.width * 40 / mask.height))
+            size, origin = (width, 40), (x - 4 - width, 12)
+        alpha.paste(mask.resize(size, Image.Resampling.LANCZOS), origin)
+
+        # Two dots and a diagonal survive downsampling better than a tiny font glyph.
+        draw = ImageDraw.Draw(alpha)
+        draw.line((x + 2, y + 22, x + 17, y + 1), fill=255, width=4)
+        draw.ellipse((x, y, x + 7, y + 7), fill=255)
+        draw.ellipse((x + 12, y + 17, x + 19, y + 24), fill=255)
     image = Image.new("RGBA", alpha.size, (*ink, 255))
     image.putalpha(alpha)
     return image

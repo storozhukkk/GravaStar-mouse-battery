@@ -1,16 +1,16 @@
 # GravaStar-mouse-battery
 
-See your GravaStar Mercury M1’s battery percentage in the Windows system tray. Hover over the number for the mouse name and charging status, or right-click to adjust sensitivity and lighting.
+See your GravaStar Mercury M1’s battery level right in the Windows system tray, for example **55%**. Hover over the icon for the mouse name and charging status, or right-click to adjust sensitivity and lighting.
 
 **[Download MouseBattery.exe for Windows x64](https://github.com/storozhukkk/GravaStar-mouse-battery/releases/latest/download/MouseBattery.exe)** · [Release notes](https://github.com/storozhukkk/GravaStar-mouse-battery/releases/latest)
 
-![The Windows system tray showing 55 beside the hidden-icons arrow](docs/screenshots/tray.png)
+![Battery icons on dark and light taskbars showing 55%, 10%, 5%, 70% while charging, 100%, and a dash for an unavailable reading](docs/screenshots/tray-percentages.png)
 
 ## Getting started
 
 1. Connect the Mercury M1 using its 2.4 GHz receiver (`3554:F548`) or a USB data cable (`3554:F549`).
 2. Save `MouseBattery.exe` in the folder where you want to keep it and double-click it. The portable EXE includes its Python runtime.
-3. Move the mouse to wake it. If the icon is hidden, open the tray overflow with the arrow and drag the number onto the taskbar.
+3. Move the mouse to wake it. If the icon is hidden, open the tray overflow with the arrow and drag the number onto the taskbar. [See the icon’s location in the Windows tray](docs/screenshots/tray.png).
 
 To start the widget at sign-in, right-click the number and choose **Start with Windows**. If you move the EXE later, launch it from its new folder and enable that option again.
 
