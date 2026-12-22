@@ -19,21 +19,21 @@ def tray_font():
 
 
 def tray_image(percent, ink):
-    label = str(percent) if percent is not None else "–"
-    font = tray_font()
-    left, top, right, bottom = font.getbbox(label)
-    mask = Image.new("L", (right - left, bottom - top))
-    ImageDraw.Draw(mask).text((-left, -top), label, font=font, fill=255)
-    mask = mask.crop(mask.getbbox())
     alpha = Image.new("L", (64, 64))
+    draw = ImageDraw.Draw(alpha)
     if percent is None:
-        alpha.paste(mask.resize((32, 5), Image.Resampling.LANCZOS), (16, 29))
+        draw.rectangle((16, 29, 47, 33), fill=255)
     else:
+        label = str(percent)
+        font = tray_font()
+        left, top, right, bottom = font.getbbox(label)
+        mask = Image.new("L", (right - left, bottom - top))
+        ImageDraw.Draw(mask).text((-left, -top), label, font=font, fill=255)
+        mask = mask.crop(mask.getbbox())
         width = min(59, round(mask.width * 32 / mask.height))
         digits = mask.resize((width, 32), Image.Resampling.LANCZOS)
         alpha.paste(digits, ((64 - width) // 2, 3))
 
-        draw = ImageDraw.Draw(alpha)
         draw.rounded_rectangle((6, 41, 52, 59), radius=5, outline=255, width=4)
         draw.rounded_rectangle((54, 46, 58, 54), radius=2, fill=255)
         if percent > 0:

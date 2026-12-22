@@ -1,6 +1,7 @@
 import unittest
+from unittest.mock import patch
 
-from PIL import Image
+from PIL import Image, ImageFont
 
 from mousebattery.artwork import tray_image
 
@@ -32,8 +33,9 @@ class TrayArtworkTest(unittest.TestCase):
                                  expected_fill)
                 self.assertGreaterEqual(mask.getpixel((14, 12)), 100)
 
-    def test_missing_reading_shows_only_a_dash(self):
-        ink = small_icon_mask(None).point(lambda alpha: 255 if alpha >= 100 else 0)
+    def test_missing_reading_shows_only_a_dash_even_with_the_fallback_font(self):
+        with patch("mousebattery.artwork.tray_font", return_value=ImageFont.load_default(size=80)):
+            ink = small_icon_mask(None).point(lambda alpha: 255 if alpha >= 100 else 0)
         dash = ink.crop(ink.getbbox())
         self.assertGreater(dash.width, 2 * dash.height)
         self.assertEqual(dash.getextrema(), (255, 255))
