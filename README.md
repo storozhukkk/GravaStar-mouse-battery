@@ -38,6 +38,8 @@ The other effects are **Rainbow**, **Neon**, **Rainbow Breath** and **Fixed Rain
 
 GitHub Actions runs the test suite and builds the Windows EXE on pull requests and pushes to `main`. [View CI runs](https://github.com/storozhukkk/GravaStar-mouse-battery/actions/workflows/ci.yml).
 
+Open a pull request for each change, review the diff, and merge after the Windows checks pass.
+
 Use 64-bit Python 3.11 on Windows. From the repository root, run the following commands in PowerShell.
 
 ```powershell
@@ -57,6 +59,18 @@ The EXE includes [the third-party notices](docs/THIRD-PARTY-NOTICES.txt). Run `.
 | [tests/](tests/) | Device, settings and window lifecycle tests |
 | [scripts/](scripts/) | Windows build script |
 | [docs/](docs/) | Screenshots and [third-party notices](docs/THIRD-PARTY-NOTICES.txt) |
+
+## Releases
+
+To publish a version, tag the merged commit on `main` and push that tag. This example publishes `v1.3.0`.
+
+```powershell
+git fetch origin main
+git tag v1.3.0 origin/main
+git push origin refs/tags/v1.3.0
+```
+
+Every `vMAJOR.MINOR.PATCH` tag, including a patch release such as `v1.3.1`, runs the Windows tests and build. Once both pass, GitHub publishes a release with generated notes and `MouseBattery.exe` attached. Use unprefixed tags such as `0.0.1` and `0.0.2` to mark fixes without publishing a release.
 
 ## Contributing
 
